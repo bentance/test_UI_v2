@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IKEA HEMMA | 3D Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans', sans-serif;
+            background-color: #f5f5f5;
+            overflow: hidden;
+        }
+
+        .ikea-blue { background-color: #0058ab; }
+        .ikea-yellow { background-color: #ffda1a; }
+        .ikea-text { color: #111111; }
+        
+        canvas { display: block; }
+
+        .sidebar {
+            width: 320px;
+            background: white;
+            border-right: 1px solid #e5e5e5;
+            z-index: 10;
+        }
+
+        .panel-shadow {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        .control-btn {
+            transition: all 0.2s;
+        }
+        .control-btn:hover {
+            background-color: #f0f0f0;
+        }
+        .control-btn.active {
+            background-color: #0058ab;
+            color: white;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #0058ab; }
+    </style>
+</head>
+<body class="flex h-screen">
+
+    <!-- Sidebar -->
+    <aside class="sidebar flex flex-col h-full shadow-xl">
+        <!-- Logo Area -->
+        <div class="p-6 border-b border-gray-100 flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="text-xs font-bold uppercase tracking-widest text-gray-400">Design System</span>
+                <h1 class="text-2xl font-black ikea-text">HEMMA <span class="text-blue-600">3D</span></h1>
+            </div>
+            <div class="ikea-yellow p-1 rounded-full px-3 text-[10px] font-bold">BETA</div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex border-b border-gray-100">
+            <button onclick="switchTab('library')" id="tab-library" class="flex-1 py-4 text-sm font-bold border-b-2 border-blue-600 text-blue-600">ADD</button>
+            <button onclick="switchTab('manager')" id="tab-manager" class="flex-1 py-4 text-sm font-bold text-gray-400 hover:text-gray-600">OBJECTS</button>
+            <button onclick="switchTab('settings')" id="tab-settings" class="flex-1 py-4 text-sm font-bold text-gray-400 hover:text-gray-600">SETTINGS</button>
+        </div>
+
+        <!-- Content Area -->
+        <div class="flex-1 overflow-y-auto p-4">
+            
+            <!-- Library Panel -->
+            <div id="panel-library" class="space-y-6">
+                <h3 class="text-sm font-bold text-gray-900 mb-4 uppercase">Furniture Basics</h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="addObject('box', '#e1e1e1')" class="bg-gray-50 p-4 rounded-lg border border-transparent hover:border-blue-500 text-left transition-all">
+                        <div class="w-12 h-12 bg-gray-300 rounded mb-2"></div>
+                        <span class="text-xs font-bold block">KALLAX Unit</span>
+                        <span class="text-[10px] text-gray-500">Square Shelf</span>
+                    </button>
+                    <button onclick="addObject('cylinder', '#f3f3f3')" class="bg-gray-50 p-4 rounded-lg border border-transparent hover:border-blue-500 text-left transition-all">
+                        <div class="w-12 h-12 bg-gray-300 rounded-full mb-2"></div>
+                        <span class="text-xs font-bold block">BEKANT Leg</span>
+                        <span class="text-[10px] text-gray-500">Cylindrical Support</span>
+                    </button>
+                    <button onclick="addObject('plane', '#5a3e2b')" class="bg-gray-50 p-4 rounded-lg border border-transparent hover:border-blue-500 text-left transition-all">
+                        <div class="w-12 h-4 bg-amber-800 rounded mb-10"></div>
+                        <span class="text-xs font-bold block">LAGKAPTEN</span>
+                        <span class="text-[10px] text-gray-500">Table Top</span>
+                    </button>
+                    <button onclick="addObject('sphere', '#ffffff')" class="bg-gray-50 p-4 rounded-lg border border-transparent hover:border-blue-500 text-left transition-all">
+                        <div class="w-12 h-12 bg-yellow-100 rounded-full shadow-inner mb-2 border border-gray-200"></div>
+                        <span class="text-xs font-bold block">FADO Lamp</span>
+                        <span class="text-[10px] text-gray-500">Globe Light</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Manager Panel -->
+            <div id="panel-manager" class="hidden space-y-2">
+                <h3 class="text-sm font-bold text-gray-900 mb-4 uppercase">Room Inventory</h3>
+                <div id="object-list" class="space-y-1 text-sm">
+                    <!-- List items populated by JS -->
+                    <p class="text-gray-400 italic text-center py-10">Your shopping list is empty</p>
+                </div>
+            </div>
+
+            <!-- Settings Panel -->
+            <div id="panel-settings" class="hidden space-y-6">
+                <h3 class="text-sm font-bold text-gray-900 mb-4 uppercase">Editor Preferences</h3>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm">Show Floor Grid</label>
+                        <input type="checkbox" checked onchange="toggleGrid(this.checked)" class="w-4 h-4 accent-blue-600">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm">Cast Shadows</label>
+                        <input type="checkbox" checked onchange="toggleShadows(this.checked)" class="w-4 h-4 accent-blue-600">
+                    </div>
+                    <div class="pt-4 border-t border-gray-100">
+                        <button onclick="clearScene()" class="w-full py-2 text-xs font-bold text-red-500 border border-red-200 rounded hover:bg-red-50">EMPTY ROOM</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Info -->
+        <div class="p-6 bg-gray-50 border-t border-gray-100">
+            <div class="flex items-center gap-3">
+                <div class="w-2 h-2 rounded-full bg-green-500"></div>
+                <span class="text-xs font-bold text-gray-600 italic">"Design for everyone."</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Viewport -->
+    <main class="flex-1 relative bg-gray-200">
+        <!-- Floating Toolbar -->
+        <div class="absolute top-6 left-1/2 -translate-x-1/2 flex gap-1 bg-white p-1 rounded-full panel-shadow z-20">
+            <button onclick="setTransformMode('translate')" id="btn-translate" class="control-btn active px-6 py-2 rounded-full text-xs font-bold flex items-center gap-2">
+                <span>Move</span>
+            </button>
+            <button onclick="setTransformMode('rotate')" id="btn-rotate" class="control-btn px-6 py-2 rounded-full text-xs font-bold flex items-center gap-2">
+                <span>Rotate</span>
+            </button>
+            <button onclick="setTransformMode('scale')" id="btn-scale" class="control-btn px-6 py-2 rounded-full text-xs font-bold flex items-center gap-2">
+                <span>Scale</span>
+            </button>
+        </div>
+
+        <!-- Scene info -->
+        <div class="absolute bottom-6 left-6 z-20 pointer-events-none">
+            <div class="bg-white/80 backdrop-blur p-4 rounded-lg text-[10px] font-bold tracking-widest text-gray-600 border border-white/50">
+                LOREM IPSUM ROOM / 12.5 m²
+            </div>
+        </div>
+
+        <!-- Primary Canvas Container -->
+        <div id="canvas-container" class="w-full h-full"></div>
+    </main>
+
+    <script>
+        let scene, camera, renderer, controls, transformControls, grid;
+        let objects = [];
+        let selectedObject = null;
+
+        function init() {
+            // Setup Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf1f1f1);
+            
+            // Camera
+            camera = new THREE.PerspectiveCamera(45, (window.innerWidth - 320) / window.innerHeight, 0.1, 1000);
+            camera.position.set(10, 10, 10);
+            camera.lookAt(0, 0, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth - 320, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Orbit Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 20, 10);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            scene.add(directionalLight);
+
+            // Helpers
+            grid = new THREE.GridHelper(20, 20, 0xcccccc, 0xeeeeee);
+            scene.add(grid);
+
+            // Transform Controls
+            transformControls = new THREE.TransformControls(camera, renderer.domElement);
+            transformControls.addEventListener('dragging-changed', function (event) {
+                controls.enabled = !event.value;
+            });
+            scene.add(transformControls);
+
+            // Resize Handling
+            window.addEventListener('resize', onWindowResize);
+
+            // Click to select
+            renderer.domElement.addEventListener('mousedown', onDocumentMouseDown);
+
+            animate();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = (window.innerWidth - 320) / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth - 320, window.innerHeight);
+        }
+
+        // Logic Functions
+        function addObject(type, color) {
+            let geometry;
+            let name = type.charAt(0).toUpperCase() + type.slice(1);
+            
+            switch(type) {
+                case 'box': geometry = new THREE.BoxGeometry(2, 2, 2); name = "KALLAX Cube"; break;
+                case 'cylinder': geometry = new THREE.CylinderGeometry(0.5, 0.5, 2, 32); name = "BEKANT Leg"; break;
+                case 'plane': geometry = new THREE.BoxGeometry(4, 0.2, 2); name = "LAGKAPTEN Top"; break;
+                case 'sphere': geometry = new THREE.SphereGeometry(0.8, 32, 32); name = "FADO Lamp"; break;
+            }
+
+            const material = new THREE.MeshStandardMaterial({ color: color, roughness: 0.7 });
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.y = (type === 'plane') ? 0.1 : 1;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData.id = Date.now();
+            mesh.userData.name = name;
+
+            scene.add(mesh);
+            objects.push(mesh);
+            selectObject(mesh);
+            updateObjectList();
+            
+            // Switch to manager to show the new item
+            switchTab('manager');
+        }
+
+        function onDocumentMouseDown(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            const mouse = new THREE.Vector2();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(mouse, camera);
+
+            const intersects = raycaster.intersectObjects(objects);
+
+            if (intersects.length > 0) {
+                selectObject(intersects[0].object);
+            } else if (!transformControls.dragging) {
+                // transformControls.detach();
+                // selectedObject = null;
+            }
+        }
+
+        function selectObject(obj) {
+            selectedObject = obj;
+            transformControls.attach(obj);
+            updateObjectList();
+        }
+
+        function deleteObject(id) {
+            const index = objects.findIndex(o => o.userData.id === id);
+            if (index > -1) {
+                if (selectedObject && selectedObject.userData.id === id) {
+                    transformControls.detach();
+                    selectedObject = null;
+                }
+                scene.remove(objects[index]);
+                objects.splice(index, 1);
+                updateObjectList();
+            }
+        }
+
+        function updateObjectList() {
+            const list = document.getElementById('object-list');
+            if (objects.length === 0) {
+                list.innerHTML = '<p class="text-gray-400 italic text-center py-10">Your shopping list is empty</p>';
+                return;
+            }
+
+            list.innerHTML = '';
+            objects.forEach(obj => {
+                const isSelected = selectedObject && selectedObject.userData.id === obj.userData.id;
+                const div = document.createElement('div');
+                div.className = `group flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all ${isSelected ? 'border-blue-600 bg-blue-50' : 'border-gray-100 hover:bg-gray-50'}`;
+                div.onclick = (e) => {
+                    e.stopPropagation();
+                    selectObject(obj);
+                };
+                
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-6 h-6 rounded" style="background-color: #${obj.material.color.getHexString()}"></div>
+                        <span class="font-bold text-xs uppercase">${obj.userData.name}</span>
+                    </div>
+                    <button onclick="deleteObject(${obj.userData.id})" class="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </button>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        // UI Handlers
+        function switchTab(tabId) {
+            ['library', 'manager', 'settings'].forEach(t => {
+                document.getElementById('panel-' + t).classList.add('hidden');
+                document.getElementById('tab-' + t).classList.remove('border-blue-600', 'text-blue-600');
+                document.getElementById('tab-' + t).classList.add('text-gray-400');
+            });
+            document.getElementById('panel-' + tabId).classList.remove('hidden');
+            document.getElementById('tab-' + tabId).classList.add('border-blue-600', 'text-blue-600');
+        }
+
+        function setTransformMode(mode) {
+            transformControls.setMode(mode);
+            ['translate', 'rotate', 'scale'].forEach(m => {
+                document.getElementById('btn-' + m).classList.remove('active');
+            });
+            document.getElementById('btn-' + mode).classList.add('active');
+        }
+
+        function toggleGrid(show) {
+            grid.visible = show;
+        }
+
+        function toggleShadows(enabled) {
+            renderer.shadowMap.enabled = enabled;
+            objects.forEach(o => {
+                o.castShadow = enabled;
+                o.receiveShadow = enabled;
+            });
+        }
+
+        function clearScene() {
+            objects.forEach(obj => scene.remove(obj));
+            objects = [];
+            transformControls.detach();
+            selectedObject = null;
+            updateObjectList();
+        }
+
+        // Bootstrap
+        window.onload = init;
+    </script>
+</body>
+</html>
